@@ -1,4 +1,17 @@
-FROM openjdk:22-jdk
-VOLUME /tmp
-COPY target/clypt-backend-0.0.1-SNAPSHOT.jar clypt-backend.jar
-ENTRYPOINT ["java","-jar","/clypt-backend.jar"]
+FROM maven:3.9.9-eclipse-temurin-22 AS build
+WORKDIR /workspace
+
+COPY pom.xml .
+RUN mvn -B dependency:go-offline
+COPY src ./src
+RUN mvn -B -DskipTests package
+
+FROM eclipse-temurin:22-jre
+WORKDIR /app
+RUN groupadd --system spring && useradd --system --gid spring spring \
+    && mkdir -p /app/uploads \
+    && chown -R spring:spring /app
+COPY --from=build --chown=spring:spring /workspace/target/*.jar /app/app.jar
+USER spring
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

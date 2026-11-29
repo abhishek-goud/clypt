@@ -1,0 +1,105 @@
+services:
+  app:
+    # built from clypt-backend/Dockerfile; "image" is the name/tag Jenkins pushes to Docker Hub
+    build:
+      context: ./clypt-backend
+    image: ${DOCKERHUB_USER}/clypt-backend:${IMAGE_TAG:-latest}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    init: true
+    environment:
+      DATABASE_CONNECTION_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-clypt}
+      DATABASE_USERNAME: ${POSTGRES_USER:-clypt}
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      JAVA_TOOL_OPTIONS: >-
+        -XX:MaxRAMPercentage=60.0
+        -XX:+UseSerialGC
+        -XX:TieredStopAtLevel=1
+        -Xss512k
+        -XX:+ExitOnOutOfMemoryError
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: 5
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    read_only: true
+    restart: unless-stopped
+    secrets:
+      - source: postgres_password
+        target: DATABASE_PASSWORD
+      # - source: cloudinary_cloud_name
+      #   target: CLOUDINARY_CLOUD_NAME
+      # - source: cloudinary_api_key
+      #   target: CLOUDINARY_API_KEY
+      # - source: cloudinary_api_secret
+      #   target: CLOUDINARY_API_SECRET
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - uploads_data:/app/uploads
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.7"
+          memory: 512M
+
+  postgres:
+    image: postgres:16-alpine
+    command: >
+      postgres
+      -c shared_buffers=64MB
+      -c max_connections=30
+      -c work_mem=2MB
+      -c maintenance_work_mem=32MB
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-clypt}
+      POSTGRES_USER: ${POSTGRES_USER:-clypt}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    secrets:
+      - source: postgres_password
+        target: postgres_password
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 1m
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.3"
+          memory: 256M
+
+secrets:
+  postgres_password:
+    file: ${POSTGRES_PASSWORD_FILE:?Set POSTGRES_PASSWORD_FILE in .env}
+  # cloudinary_cloud_name:
+  #   file: ${CLOUDINARY_CLOUD_NAME_FILE:?Set CLOUDINARY_CLOUD_NAME_FILE in .env}
+  # cloudinary_api_key:
+  #   file: ${CLOUDINARY_API_KEY_FILE:?Set CLOUDINARY_API_KEY_FILE in .env}
+  # cloudinary_api_secret:
+  #   file: ${CLOUDINARY_API_SECRET_FILE:?Set CLOUDINARY_API_SECRET_FILE in .env}
+
+volumes:
+  postgres_data:
+  uploads_data:

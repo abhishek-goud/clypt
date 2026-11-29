@@ -50,6 +50,23 @@ clypt download <code>
 ### Example
 ![alt text](example.png)
 
+## Run the backend with Docker Compose
+
+1. Copy `.env.example` to `.env`.
+2. Create the secret files at the paths configured in `.env`:
+   - `secrets/postgres_password`
+   - `secrets/cloudinary_cloud_name`
+   - `secrets/cloudinary_api_key`
+   - `secrets/cloudinary_api_secret`
+3. Put the corresponding single-line values in each file without a trailing newline.
+   Ensure the container processes can read them and restrict access to the secrets
+   directory on the host.
+4. Start the services with `docker compose up --build -d`.
+
+The backend is available on port 8080 by default. PostgreSQL is only reachable on
+the internal Compose network. Database data and uploaded files are stored in named
+volumes. Use `docker compose logs -f` to view logs and `docker compose down` to stop
+the services without deleting persistent data.
 
 
 
